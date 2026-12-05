@@ -1,247 +1,541 @@
-# Gexanto | AWS EC2 Web Server Security & Incident Response
+# AWS EC2 Web Server Security & Incident Response
 
-A hands-on AWS cloud security lab documenting the deployment of a public Apache web server, security group configuration, a clearly labelled incident-response simulation page, and network isolation of a test EC2 instance.
+**Project:** Gexanto – Web Server Security and Incident Response  
+**Category:** AWS Cloud Security | Infrastructure Security | Incident Response  
+**Platform:** Amazon Web Services (AWS)  
+**Region:** US East (Ohio) – `us-east-2`  
+**Repository:** [aws-cloud-security](https://github.com/supunkaru/aws-cloud-security)
 
-> **Scope and safety:** The incident page is a visual simulation only. It does not exploit CVE-2017-3506, send malicious XML, create a backdoor, or open a reverse shell. The terminal-style messages are illustrative UI text, not evidence of a successful compromise.
+---
 
-## Project overview
+## 1. Project Overview
 
-| Item | Details |
+This project demonstrates the deployment and security management of a public-facing web server hosted on Amazon Elastic Compute Cloud (Amazon EC2).
+
+The project focuses on establishing a web server environment, configuring network access controls, simulating a security incident, and demonstrating how network isolation can be applied during an incident response process.
+
+A fictional technology company, **Gexanto**, is used as the application context for the web server.
+
+The implementation includes an Apache HTTP Server deployment, a custom-designed corporate website, and a separate animated security incident simulation page.
+
+The security exercise also demonstrates how an EC2 instance can be isolated through security group modifications to restrict network connectivity.
+
+The final stage of the incident response workflow considers forensic evidence preservation through Amazon Elastic Block Store (Amazon EBS) snapshots before instance termination.
+
+### Key objectives
+
+- Deploy and configure an Amazon EC2 web server.
+- Automate Apache installation using EC2 User Data.
+- Host a custom corporate website.
+- Develop a simulated security incident interface.
+- Configure AWS Security Groups to control network traffic.
+- Demonstrate network isolation during an incident response scenario.
+- Understand the importance of preserving forensic evidence.
+- Document infrastructure configuration and security decisions.
+
+---
+
+## 2. Technology Stack
+
+| Technology | Purpose |
 |---|---|
-| Cloud platform | Amazon Web Services (AWS) |
-| Service | Amazon EC2 |
-| Region shown in evidence | US East (Ohio), `us-east-2` |
-| Operating system | Amazon Linux (the supplied User Data uses `yum`) |
-| Web server | Apache HTTP Server (`httpd`) |
-| Instance name shown | `novatech-prod-web-01` |
-| Website identity | Gexanto |
-| Web ports | HTTP 80 and HTTPS 443 |
-| Main page | `/` |
-| Simulation page | `/exploit-vulnerability-CVE-2017-3506.html` |
+| Amazon EC2 | Cloud-based web server infrastructure |
+| Amazon EBS | Persistent block storage |
+| AWS Security Groups | Network traffic access control |
+| Amazon Linux | EC2 operating system |
+| Apache HTTP Server | Web server hosting |
+| Bash | Deployment automation |
+| HTML5 | Web page structure |
+| CSS3 | Website styling and interface design |
+| JavaScript | Animated incident simulation |
+| Git & GitHub | Source code and project documentation |
 
-The EC2 instance name and website brand are intentionally different because that is what the captured console and browser evidence show. The public IPv4 address is not hard-coded here because EC2 public addresses can change when an instance is stopped and started unless an Elastic IP is used.
+---
 
-## Objectives
+## 3. Infrastructure Architecture
 
-1. Deploy an Apache web server using EC2 User Data.
-2. Publish a fictional Gexanto company homepage.
-3. Publish a separate animated, harmless incident-simulation page.
-4. Configure a security group for web access.
-5. Verify the instance and website from a browser.
-6. Demonstrate network isolation by associating a restrictive security group.
-7. Document the resulting loss of web connectivity.
-8. Preserve forensic evidence with an EBS snapshot before terminating the test instance, where required by the lab workflow.
+The solution uses an Amazon EC2 instance to host a publicly accessible web application.
 
-## Architecture
+The EC2 instance operates within an AWS Virtual Private Cloud (VPC), with a security group controlling permitted inbound and outbound network traffic.
+
+### Architecture overview
 
 ```text
-Internet
-   |
-   | HTTP :80 / HTTPS :443
-   v
-EC2 Security Group (web access)
-   |
-   v
-Amazon EC2: novatech-prod-web-01
-   |
-   +-- Apache httpd
-   |
-   +-- /var/www/html/index.html
-   |
-   +-- /var/www/html/exploit-vulnerability-CVE-2017-3506.html
-   |
-   +-- Attached EBS volume
-          |
-          +-- EBS snapshot for evidence preservation
+                  Internet
+                     |
+                     |
+              Public IPv4
+                     |
+                     |
+             AWS Security Group
+               |           |
+             HTTP         HTTPS
+            TCP 80       TCP 443
+               |           |
+               +-----+-----+
+                     |
+                     |
+                Amazon EC2
+              (Amazon Linux)
+                     |
+                     |
+              Apache HTTPD
+                     |
+          +----------+----------+
+          |                     |
+          |                     |
+      index.html         Incident Simulation
+          |                     |
+     Gexanto Website    Security Monitoring Page
+                     |
+                     |
+                 Amazon EBS
+                     |
+                     |
+              Forensic Snapshot
 ```
 
-During the isolation demonstration, the web-access security group is replaced by or removed in favour of a restrictive security group. With no inbound HTTP/HTTPS rule, the public website is expected to stop responding.
+### EC2 instance configuration
 
-## Repository structure
+| Configuration | Value |
+|---|---|
+| Instance name | `novatech-prod-web-01` |
+| Instance type | `t2.micro` |
+| AWS Region | `us-east-2` |
+| Operating system | Amazon Linux |
+| Web server | Apache HTTPD |
+| Web root | `/var/www/html/` |
+| Public access | IPv4 |
+| Application ports | 80 and 443 |
+
+*Note: HTTPS access requires a configured TLS certificate and HTTPS listener. Opening port 443 alone does not configure HTTPS.*
+
+---
+
+## 4. Automated Web Server Deployment
+
+The Apache web server is deployed using EC2 User Data.
+
+This allows the required installation and configuration commands to execute automatically during the instance's initial boot process.
+
+### Deployment script
+
+The script performs the following operations:
+
+1. Installs Apache HTTP Server.
+2. Starts the Apache service.
+3. Configures Apache to start automatically after system reboots.
+4. Creates the corporate homepage.
+5. Creates the simulated security incident page.
+6. Applies appropriate file ownership and permissions.
+7. Restarts Apache.
+
+### Apache installation
+
+```bash
+#!/bin/bash
+
+yum install -y httpd
+
+systemctl start httpd
+
+systemctl enable httpd
+```
+
+### Website deployment
+
+The web application files are stored in:
 
 ```text
-aws-cloud-security/
-└── incident-response/
-    └── ec2-webserver-security/
-        ├── README.md
-        ├── scripts/
-        │   └── user-data.sh
-        ├── screenshots/
-        │   ├── 01-aws-console-home.webp
-        │   ├── 02-ec2-dashboard.webp
-        │   ├── 03-security-group-creation.webp
-        │   ├── 04-web-security-group-rules.webp
-        │   ├── 05-ec2-instance-running.webp
-        │   ├── 06-security-incident-simulation.webp
-        │   ├── 07-instance-security-group-update.webp
-        │   ├── 08-forensic-isolation-group.webp
-        │   ├── 09-website-connectivity-test.webp
-        │   └── 10-gexanto-homepage.webp
-        └── evidence/
-            └── evidence-notes.md
+/var/www/html/
 ```
 
-## Implementation
+The deployed application contains:
 
-### 1. Create the web security group
+```text
+/var/www/html/
+│
+├── index.html
+│
+└── exploit-vulnerability-CVE-2017-3506.html
+```
 
-Create a security group in the same VPC as the EC2 instance.
+The homepage represents the fictional Gexanto technology company.
 
-Recommended inbound rules:
+The second page provides a terminal-style security incident simulation with animated status messages.
 
-| Type | Protocol | Port | Source |
-|---|---|---:|---|
-| HTTP | TCP | 80 | `0.0.0.0/0` for a public demo |
-| HTTPS | TCP | 443 | `0.0.0.0/0` for a public demo |
-| SSH | TCP | 22 | Your trusted public IP only, if SSH is required |
+### File permissions
 
-For a real production workload, restrict access further, use HTTPS, and avoid exposing administrative ports to the internet. The screenshots show HTTP and HTTPS open to Anywhere-IPv4 for this lab.
+```bash
+chown -R apache:apache /var/www/html
 
-### 2. Launch the EC2 instance
+chmod 644 /var/www/html/index.html
 
-- Select an Amazon Linux AMI compatible with `yum`.
-- Select an instance type suitable for the lab.
-- Select the correct VPC and subnet.
-- Attach the web security group.
-- Enable a public IPv4 address if browser access from the internet is required.
-- Paste `scripts/user-data.sh` into **Advanced details → User data**.
-- Launch the instance and wait for cloud-init to finish.
+chmod 644 /var/www/html/exploit-vulnerability-CVE-2017-3506.html
 
-### 3. Verify Apache and the pages
+systemctl restart httpd
+```
 
-On the instance, run:
+### Deployment verification
+
+The following commands can be used to verify the Apache service and deployed web pages:
 
 ```bash
 sudo systemctl status httpd
+
 sudo ls -l /var/www/html/
+
 sudo curl -I http://localhost/
+
 sudo curl -I http://localhost/exploit-vulnerability-CVE-2017-3506.html
 ```
 
-Both `curl` requests should return an HTTP success response, normally `200 OK`.
+Expected HTTP response:
 
-In a browser, use the instance's current public IPv4 address:
+```text
+HTTP/1.1 200 OK
+```
+
+---
+
+## 5. Web Application Implementation
+
+Two separate web pages are hosted on the EC2 instance.
+
+### 5.1 Gexanto Corporate Homepage
+
+The homepage represents a fictional technology company providing digital and technology services.
+
+The interface includes:
+
+- Corporate branding and navigation.
+- Responsive website layout.
+- Technology service sections.
+- Company information.
+- Careers and location sections.
+
+The website uses HTML, CSS and JavaScript to provide a modern interface.
+
+**Access:**
 
 ```text
 http://<EC2-PUBLIC-IP>/
+```
+
+### 5.2 Security Incident Simulation
+
+A separate web page provides an animated security incident simulation.
+
+The interface represents a fictional security assessment environment and displays illustrative security-related activity.
+
+The simulation includes:
+
+- Security monitoring interface.
+- Target system identification.
+- Simulated vulnerability assessment messages.
+- Animated status updates.
+- Incident response notification.
+
+**Access:**
+
+```text
 http://<EC2-PUBLIC-IP>/exploit-vulnerability-CVE-2017-3506.html
 ```
 
-### 4. Demonstrate network isolation
+**Security clarification:** This page is a visual simulation only. Although its filename references CVE-2017-3506, it does not execute the vulnerability, transmit malicious XML, establish a backdoor, or create a reverse shell.
 
-The screenshots show a restrictive security group named:
+---
+
+## 6. AWS Security Group Configuration
+
+AWS Security Groups act as virtual firewalls associated with EC2 network interfaces.
+
+They control permitted inbound and outbound traffic based on configured rules.
+
+For this deployment, a dedicated web server security group was created.
+
+### Inbound security rules
+
+| Type | Protocol | Port | Source |
+|---|---|---|---|
+| HTTP | TCP | 80 | Anywhere IPv4 |
+| HTTPS | TCP | 443 | Anywhere IPv4 |
+
+These rules allow public clients to access the web server over HTTP and HTTPS.
+
+For production deployments, administrative access should be restricted to trusted IP addresses, and HTTPS should be configured with a valid TLS certificate.
+
+### Outbound security rules
+
+The default outbound rule permits all traffic.
+
+Outbound access should be restricted according to the application's actual operational requirements in a production environment.
+
+---
+
+## 7. Incident Response: Network Isolation
+
+A key part of this exercise is demonstrating how an EC2 instance can be isolated by modifying its associated security groups.
+
+A second security group was created:
 
 ```text
 novatech-prod-web-01-forensic-evidence
 ```
 
-Its description says it blocks inbound and outbound access. When this group is the only security group associated with the instance, HTTP/HTTPS traffic is blocked. A browser timeout is therefore an expected result of this isolation step; it does not, by itself, prove that Apache has failed.
+Description:
 
-**Important:** Security groups are additive. If the original web security group remains attached, its allow rules still apply. To isolate the instance, remove the web-access group and leave only the restrictive group, or otherwise ensure no attached group permits the traffic being blocked.
+```text
+Block all inbound and outbound access
+```
 
-Use isolation deliberately. If you need to continue testing the website, restore the web security group after the isolation demonstration.
+The restrictive security group was associated with the EC2 instance to demonstrate the effect of network access restrictions.
 
-### 5. Preserve forensic evidence
+### Isolation procedure
 
-For a forensic-preservation workflow:
+1. Identify the EC2 instance.
+2. Review its currently associated security groups.
+3. Create a restrictive security group.
+4. Configure the restrictive access policy.
+5. Associate the restrictive security group with the instance.
+6. Remove the original web-access security group if full isolation is intended.
+7. Test connectivity from an external browser.
 
-1. Identify the EBS volume attached to the test EC2 instance.
-2. Create an EBS snapshot of that volume.
-3. Use a clear description, for example `gexanto-webserver-forensic-evidence`.
-4. Confirm the snapshot reaches `Completed`.
-5. Only then terminate the disposable test instance if the lab requires termination.
+### Expected result
 
-A snapshot preserves the volume data at a point in time. It does not preserve volatile memory or all instance configuration. Record relevant instance, volume, snapshot, security-group and timestamp details separately.
+When the restrictive security group is the only attached group and has no applicable inbound HTTP or HTTPS allow rules, the public website becomes inaccessible.
 
-## User Data script
+The browser may display:
 
-The supplied `scripts/user-data.sh` installs Apache, enables the service, and creates both pages. The simulation uses the same URL path as the browser evidence:
+```text
+ERR_CONNECTION_TIMED_OUT
+```
 
-`/exploit-vulnerability-CVE-2017-3506.html`
+This is an expected result of network isolation.
 
-The page is intentionally non-functional as an exploit. It only displays animated text for a security-awareness demonstration.
+**Important technical consideration:** AWS Security Groups are additive. If a permissive security group remains attached to the same network interface, its allow rules continue to apply. Therefore, complete isolation requires reviewing all attached security groups.
 
-## Evidence and screenshots
+This exercise demonstrates how network-level access restrictions can interrupt communication with a potentially compromised cloud workload.
 
-| Screenshot | What it documents |
-|---|---|
-| `01-aws-console-home.webp` | AWS console starting point |
-| `02-ec2-dashboard.webp` | EC2 dashboard and lab region |
-| `03-security-group-creation.webp` | Initial security group creation form |
-| `04-web-security-group-rules.webp` | HTTP and HTTPS inbound rules |
-| `05-ec2-instance-running.webp` | Running EC2 instance and public IPv4 |
-| `06-security-incident-simulation.webp` | Browser view of the simulated incident page |
-| `07-instance-security-group-update.webp` | Security group association page |
-| `08-forensic-isolation-group.webp` | Restrictive security group association |
-| `09-website-connectivity-test.webp` | Browser timeout after network isolation |
-| `10-gexanto-homepage.webp` | Gexanto public homepage |
+---
 
-## Troubleshooting
+## 8. Forensic Evidence Preservation
 
-### Website does not load
+Preserving evidence is an important consideration during cloud incident response.
 
-Check:
+Before terminating a compromised EC2 instance, the associated EBS volume should be considered for forensic preservation.
+
+An EBS snapshot provides a point-in-time copy of the volume that can support subsequent investigation.
+
+### Evidence preservation procedure
+
+1. Identify the affected EC2 instance.
+2. Locate its attached EBS volume.
+3. Create an EBS snapshot of the volume.
+4. Apply an appropriate forensic snapshot description.
+5. Verify that the snapshot reaches the `Completed` state.
+6. Record the relevant instance, volume and snapshot identifiers.
+7. Terminate the disposable instance only after evidence preservation is confirmed, if termination is required by the exercise.
+
+### Why snapshot preservation matters
+
+An EBS snapshot can help investigators:
+
+- Preserve volume data.
+- Review filesystem contents.
+- Examine relevant application files.
+- Investigate potentially suspicious configuration changes.
+- Retain a copy for further analysis.
+
+A snapshot does not preserve volatile memory. Additional evidence collection may be necessary depending on the investigation requirements.
+
+---
+
+## 9. Testing and Validation
+
+The following validation activities are relevant to the deployment.
+
+| Test | Validation method | Expected outcome |
+|---|---|---|
+| EC2 deployment | EC2 console | Instance reaches Running |
+| Apache service | `systemctl status httpd` | Active |
+| Homepage | Browser | Gexanto homepage loads |
+| Incident simulation | Browser | Animated page loads |
+| HTTP access | Security group review | TCP/80 permitted |
+| HTTPS access | Security group review | TCP/443 permitted |
+| Network isolation | External browser | Access blocked when isolated |
+| Snapshot preservation | EC2 Snapshots | Completed |
+| Instance termination | EC2 console | Terminated |
+
+*Evidence status: The supplied screenshots demonstrate the running instance, security group configuration, website rendering, simulation page and network isolation. A completed EBS snapshot and final termination state require separate verification evidence.*
+
+---
+
+## 10. Troubleshooting
+
+### Apache is not running
+
+Check the service:
 
 ```bash
 sudo systemctl status httpd
-sudo journalctl -u httpd --no-pager -n 50
-sudo tail -n 80 /var/log/cloud-init-output.log
-sudo ss -lntp | grep ':80'
 ```
 
-Then verify:
-- The instance is running and has a public IPv4 address.
-- The subnet route table has a route to an internet gateway.
-- The attached security groups allow inbound TCP/80.
-- Network ACLs do not block the traffic.
-- Apache is listening on port 80.
+Restart if necessary:
 
-### Homepage works but simulation page returns 404
+```bash
+sudo systemctl restart httpd
+```
 
-Check the exact file name:
+### Website does not load
+
+Check the following:
+
+- EC2 instance state.
+- Public IPv4 address.
+- Security group inbound rules.
+- Subnet route table and Internet Gateway.
+- Network ACL configuration.
+- Apache service status.
+
+### Incident simulation page returns 404
+
+Verify the file:
 
 ```bash
 ls -l /var/www/html/
 ```
 
-The URL and file name must match exactly:
-
-```text
-exploit-vulnerability-CVE-2017-3506.html
-```
+Check that the browser URL matches the actual filename.
 
 ### Website times out after isolation
 
-This is expected if the restrictive security group is the only attached group and does not allow inbound HTTP/HTTPS. Reattach the web security group only when you intend to restore public web access.
+Review all security groups associated with the EC2 network interface.
 
-## GitHub publication workflow
+If the restrictive group is the only attached group and does not allow inbound HTTP traffic, the timeout is expected.
 
-From the root of your local `aws-cloud-security` repository:
+---
 
-```bash
-git status
-git add incident-response/ec2-webserver-security/
-git commit -m "Add EC2 web server security and incident response lab"
-git push origin main
+## 11. Security Considerations and Best Practices
+
+The lab demonstrates several important cloud security principles.
+
+**Network access control**
+
+- Apply least-privilege network rules.
+- Avoid unrestricted administrative access.
+- Review inbound and outbound security group rules.
+- Use dedicated security groups for different workloads.
+
+**Infrastructure security**
+
+- Keep operating system packages updated.
+- Monitor system and application logs.
+- Use appropriate IAM permissions.
+- Avoid embedding credentials in User Data scripts.
+- Apply secure configuration and access controls.
+
+**Incident response**
+
+- Identify and contain affected workloads.
+- Preserve relevant forensic evidence.
+- Maintain an investigation record.
+- Verify evidence preservation before terminating resources.
+- Restore normal connectivity only after the isolation exercise or investigation is complete.
+
+**Production considerations**
+
+This exercise uses a public HTTP endpoint for demonstration. Production environments should use HTTPS, a valid TLS certificate, appropriate monitoring, secure administrative access and additional protective controls such as AWS WAF where applicable.
+
+---
+
+## 12. Skills Demonstrated
+
+This project provides practical exposure to:
+
+- AWS EC2 provisioning and administration.
+- Amazon Linux server management.
+- Apache HTTP Server deployment.
+- EC2 User Data and Bash automation.
+- AWS Security Group configuration.
+- Inbound and outbound network traffic control.
+- Cloud workload isolation.
+- Security incident response concepts.
+- EBS snapshot-based evidence preservation.
+- Web server troubleshooting.
+- Technical documentation and GitHub version control.
+
+---
+
+## 13. Project Screenshots
+
+The screenshots below document the infrastructure deployment, website implementation and security activities.
+
+### AWS infrastructure
+
+| Screenshot | Description |
+|---|---|
+| `01-aws-console-home.webp` | AWS Management Console |
+| `02-ec2-dashboard.webp` | Amazon EC2 dashboard |
+| `03-security-group-creation.webp` | Security group creation |
+| `04-web-security-group-rules.webp` | HTTP and HTTPS inbound rules |
+| `05-ec2-instance-running.webp` | Running EC2 instance |
+
+### Web application and incident simulation
+
+| Screenshot | Description |
+|---|---|
+| `06-security-incident-simulation.webp` | Animated incident simulation |
+| `10-gexanto-homepage.webp` | Gexanto corporate homepage |
+
+### Incident response and isolation
+
+| Screenshot | Description |
+|---|---|
+| `07-instance-security-group-update.webp` | Security group association changes |
+| `08-forensic-isolation-group.webp` | Restrictive security group |
+| `09-website-connectivity-test.webp` | Browser connectivity test following isolation |
+
+---
+
+## 14. Repository Structure
+
+```text
+aws-cloud-security/
+│
+└── incident-response/
+    │
+    └── ec2-webserver-security/
+        │
+        ├── README.md
+        │
+        ├── scripts/
+        │   └── user-data.sh
+        │
+        ├── screenshots/
+        │
+        └── evidence/
+            └── evidence-notes.md
 ```
 
-If you have not cloned the repository yet:
+---
 
-```bash
-git clone https://github.com/<YOUR-USERNAME>/aws-cloud-security.git
-cd aws-cloud-security
-```
+## 15. Conclusion
 
-Copy the `incident-response` folder into the repository, then run the add, commit and push commands above.
+This project demonstrates the practical application of AWS infrastructure deployment, web server configuration, network access control and incident response concepts.
 
-### Suggested GitHub repository description
+By deploying an Apache web server on Amazon EC2, configuring security groups and implementing a controlled network isolation exercise, the project illustrates how cloud infrastructure can be managed and secured during a simulated security incident.
 
-`Hands-on AWS cloud security labs covering EC2 hardening, security groups, web server deployment, network isolation and forensic evidence preservation.`
+The forensic preservation component highlights the importance of retaining relevant storage evidence before terminating affected infrastructure.
 
-### Suggested topics
+The overall objective is to develop practical cloud security engineering skills through hands-on implementation, validation and technical documentation.
 
-`aws` `aws-ec2` `cloud-security` `incident-response` `security-groups` `apache` `ebs-snapshots` `forensics` `amazon-linux`
+---
 
 ## Disclaimer
 
-This repository is for authorised learning and demonstration in a controlled AWS lab. The security incident page is a visual simulation only. No real exploitation, persistence, credential collection, reverse shell, or malicious payload transmission is performed by the included web page.
+This project was developed for educational purposes in a controlled AWS environment.
+
+The security incident webpage is a visual simulation. It does not perform actual vulnerability exploitation or establish unauthorised access to any system.
+
+All infrastructure testing should be conducted within environments for which appropriate authorisation has been obtained.
