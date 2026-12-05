@@ -2,16 +2,16 @@
 
 ## Capture sequence
 
-1. **AWS console home** — starting point before opening EC2.
-2. **EC2 dashboard** — confirms the selected region is US East (Ohio), `us-east-2`, and shows the lab VPC context.
-3. **Security group creation** — initial form for the web server security group.
-4. **Web security group rules** — HTTP TCP/80 and HTTPS TCP/443 are allowed from Anywhere-IPv4 in this lab evidence.
-5. **Running EC2 instance** — instance `novatech-prod-web-01`, type `t2.micro`, and its public IPv4 address are visible.
-6. **Security incident simulation** — browser displays the Gexanto red-team-style simulation page at `/exploit-vulnerability-CVE-2017-3506.html`. This is a visual mock-up only.
-7. **Security group update** — instance network interface security group association is being changed.
-8. **Forensic isolation group** — restrictive group `novatech-prod-web-01-forensic-evidence` is associated with the instance.
-9. **Connectivity test** — browser times out when accessing the public IP after restrictive network isolation. This is consistent with the restrictive security group blocking HTTP.
-10. **Gexanto homepage** — browser displays the public company landing page.
+1. **AWS console home** - starting point before opening EC2.
+2. **EC2 dashboard** - confirms the selected region is US East (Ohio), `us-east-2`, and shows the lab VPC context.
+3. **Security group creation** - initial form for the web server security group.
+4. **Web security group rules** - HTTP TCP/80 and HTTPS TCP/443 are allowed from Anywhere-IPv4 in this lab evidence.
+5. **Running EC2 instance** - instance `novatech-prod-web-01`, type `t2.micro`, and its public IPv4 address are visible.
+6. **Security incident simulation** - browser displays the Gexanto red-team-style simulation page at `/exploit-vulnerability-CVE-2017-3506.html`. This is a visual mock-up only.
+7. **Security group update** - instance network interface security group association is being changed.
+8. **Forensic isolation group** - restrictive group `novatech-prod-web-01-forensic-evidence` is associated with the instance.
+9. **Connectivity test** - browser times out when accessing the public IP after restrictive network isolation. This is consistent with the restrictive security group blocking HTTP.
+10. **Gexanto homepage** - browser displays the public company landing page.
 
 ## Interpretation
 
